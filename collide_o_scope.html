@@ -1,0 +1,2212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Collide-o-Scope — Playable Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #0b0e14;
+      --brass-light: #e5c687;
+      --brass-mid: #b89352;
+      --brass-dark: #5e441c;
+      --parchment: #eae0c8;
+      --volcanic: #e67e22;
+      --glacial: #48c9b0;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #1c2430 0%, #0d1118 60%, #05070a 100%);
+      color: var(--parchment);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #game-shell {
+      position: relative;
+      width: min(94vw, 88vh, 1440px);
+      height: min(94vw, 88vh, 1440px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas#game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      box-shadow:
+        0 0 0 6px #3a2a12,
+        0 0 0 12px #8c6b35,
+        0 0 40px rgba(0, 0, 0, 0.85),
+        inset 0 0 50px rgba(0, 0, 0, 0.6);
+      background: #0e131b;
+    }
+
+    /* Subtle top header */
+    #top-bar {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      z-index: 20;
+      pointer-events: auto;
+    }
+
+    .title-badge {
+      font-family: 'Cinzel', Georgia, serif;
+      letter-spacing: 0.14em;
+      font-size: clamp(0.85rem, 2.2vw, 1.15rem);
+      color: var(--brass-light);
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+      text-transform: uppercase;
+    }
+
+    .pill-btn {
+      background: rgba(20, 26, 36, 0.82);
+      border: 1px solid rgba(184, 147, 82, 0.55);
+      color: var(--parchment);
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.18s ease;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--brass-light);
+      background: rgba(46, 36, 20, 0.9);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Minimal diegetic bottom controls */
+    #hud-bottom {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+      width: 96%;
+      max-width: 720px;
+      pointer-events: none;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px 16px;
+      font-size: 0.72rem;
+      color: rgba(234, 224, 200, 0.78);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      letter-spacing: 0.03em;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(184, 147, 82, 0.55);
+      background: rgba(15, 20, 28, 0.85);
+      color: var(--brass-light);
+      font-family: ui-monospace, monospace;
+      font-size: 0.68rem;
+      margin-right: 3px;
+    }
+
+    /* Touch controls shown nicely on narrow/touch devices */
+    #touch-controls {
+      display: none;
+      pointer-events: auto;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .touch-btn {
+      background: rgba(20, 26, 36, 0.82);
+      border: 1px solid rgba(184, 147, 82, 0.6);
+      color: var(--brass-light);
+      font-weight: 600;
+      font-size: 0.8rem;
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      min-width: 48px;
+      text-align: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.4);
+    }
+
+    .touch-btn:active {
+      background: rgba(184, 147, 82, 0.3);
+      transform: scale(0.95);
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 680px) {
+      #touch-controls {
+        display: flex;
+      }
+      .legend {
+        font-size: 0.62rem;
+        gap: 6px 10px;
+      }
+    }
+
+    /* Transition banner */
+    #banner-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 30;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #banner-overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .banner-card {
+      background: radial-gradient(circle at top, rgba(38, 30, 18, 0.94), rgba(14, 18, 26, 0.96));
+      border: 2px solid var(--brass-mid);
+      border-radius: 20px;
+      padding: 28px 36px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8), 0 0 30px rgba(184, 147, 82, 0.25);
+      max-width: 90vw;
+    }
+
+    .banner-card h2 {
+      font-family: 'Cinzel', Georgia, serif;
+      color: var(--brass-light);
+      margin: 0 0 8px 0;
+      letter-spacing: 0.12em;
+      font-size: 1.45rem;
+    }
+
+    .banner-card p {
+      margin: 0 0 20px 0;
+      color: rgba(234, 224, 200, 0.85);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, #d4af6a, #8f6b2e);
+      color: #141008;
+      border: none;
+      border-radius: 999px;
+      padding: 10px 26px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.8rem;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(184, 147, 82, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+
+    /* Subtle audio hint dot */
+    #audio-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #6b7280;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    #audio-dot.on {
+      background: var(--glacial);
+      box-shadow: 0 0 8px var(--glacial);
+    }
+
+    /* Ornate Title & Instructions Overlays */
+    .lens-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      background: radial-gradient(circle at center, rgba(10, 14, 22, 0.55) 0%, rgba(5, 7, 12, 0.86) 72%);
+      backdrop-filter: blur(5px);
+      transition: opacity 0.35s ease;
+    }
+
+    .lens-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .title-card {
+      position: relative;
+      width: min(88vw, 440px);
+      padding: 34px 30px 28px;
+      border-radius: 28px;
+      text-align: center;
+      background:
+        linear-gradient(155deg, rgba(230, 126, 34, 0.16) 0%, rgba(20, 24, 34, 0.92) 48%, rgba(72, 201, 176, 0.18) 100%);
+      border: 2px solid var(--brass-mid);
+      box-shadow:
+        0 0 0 1px rgba(229, 198, 135, 0.3) inset,
+        0 24px 64px rgba(0, 0, 0, 0.85),
+        0 0 42px rgba(184, 147, 82, 0.22);
+    }
+
+    .title-crest {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 12px;
+      filter: drop-shadow(0 0 12px rgba(116, 240, 237, 0.55));
+    }
+
+    .title-card h1 {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: clamp(1.45rem, 4.2vw, 2.05rem);
+      letter-spacing: 0.12em;
+      white-space: nowrap;
+      margin: 0 0 8px;
+      background: linear-gradient(135deg, #fff6df 0%, #e5c687 45%, #74f0ed 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-tagline {
+      font-size: 0.88rem;
+      color: rgba(234, 224, 200, 0.86);
+      letter-spacing: 0.04em;
+      margin: 0 0 24px;
+      line-height: 1.5;
+    }
+
+    .title-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .play-glow-btn {
+      width: 100%;
+      max-width: 240px;
+      padding: 13px 28px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #f3d696 0%, #c79a4a 55%, #8f6b2e 100%);
+      color: #140f06;
+      font-family: 'Cinzel', Georgia, serif;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 22px rgba(229, 198, 135, 0.45), 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .play-glow-btn:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+      box-shadow: 0 0 32px rgba(116, 240, 237, 0.5), 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      max-width: 240px;
+      padding: 9px 22px;
+      border-radius: 999px;
+      background: rgba(18, 24, 34, 0.85);
+      border: 1px solid rgba(184, 147, 82, 0.65);
+      color: var(--brass-light);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(48, 36, 20, 0.9);
+      border-color: var(--brass-light);
+    }
+
+    .instructions-panel {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: rgba(10, 14, 22, 0.82);
+      border: 1px solid rgba(184, 147, 82, 0.42);
+      text-align: left;
+      font-size: 0.78rem;
+      line-height: 1.55;
+      color: rgba(234, 224, 200, 0.9);
+    }
+
+    .instructions-panel.hidden {
+      display: none;
+    }
+
+    .inst-rule {
+      padding: 8px 10px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, rgba(230, 126, 34, 0.18), rgba(72, 201, 176, 0.18));
+      border-left: 3px solid var(--glacial);
+      font-size: 0.77rem;
+    }
+
+    .inst-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px 12px;
+    }
+
+    @media (max-width: 440px) {
+      .inst-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Minimal Bar -->
+  <div id="top-bar">
+    <div class="title-badge">Collide-o-Scope</div>
+    <button class="pill-btn" id="room-label" title="Current Shard Room">Shard I · 1/3</button>
+    <button class="pill-btn" id="btn-guide" title="Instructions">? Guide</button>
+    <button class="pill-btn" id="btn-reset" title="Reset Room (R)">↺ Reset</button>
+    <button class="pill-btn" id="btn-audio" title="Toggle Procedural Audio"><span id="audio-dot"></span>Audio</button>
+  </div>
+
+  <!-- Circular Telescope Lens Container -->
+  <div id="game-shell">
+    <canvas id="game-canvas"></canvas>
+  </div>
+
+  <!-- Bottom Diegetic Legend & Touch Controls -->
+  <div id="hud-bottom">
+    <div id="touch-controls">
+      <button class="touch-btn" id="tc-left">◀</button>
+      <button class="touch-btn" id="tc-right">▶</button>
+      <button class="touch-btn" id="tc-jump">▲</button>
+      <button class="touch-btn" id="tc-dash">✦ Dash</button>
+      <button class="touch-btn" id="tc-ccw">⟲ Q</button>
+      <button class="touch-btn" id="tc-cw">⟳ E</button>
+      <button class="touch-btn" id="tc-focus">◎ Focus</button>
+    </div>
+    <div class="legend">
+      <span><span class="kbd">A/D</span>Move</span>
+      <span><span class="kbd">Space</span>Jump</span>
+      <span><span class="kbd">Shift</span>Dash</span>
+      <span><span class="kbd">Q/E</span>Rotate Lens (45°)</span>
+      <span><span class="kbd">Ctrl</span>Focus Slow-Mo</span>
+      <span><span class="kbd">R</span>Reset</span>
+    </div>
+  </div>
+
+  <!-- Clean Room / Victory Transition Banner -->
+  <div id="banner-overlay">
+    <div class="banner-card">
+      <h2 id="banner-title">Shard Aligned</h2>
+      <p id="banner-desc">The Primary Mirror resonates with focused light.</p>
+      <button class="primary-btn" id="banner-btn">Next Shard</button>
+    </div>
+  </div>
+
+  <!-- Ornate Title & Instructions Overlay -->
+  <div id="title-overlay" class="lens-overlay">
+    <div class="title-card">
+      <svg class="title-crest" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" stroke="#e5c687" stroke-width="2" stroke-dasharray="4 3" />
+        <polygon points="32,8 48,32 32,56 16,32" fill="url(#crestGrad)" stroke="#ffffff" stroke-width="1.5" />
+        <line x1="32" y1="8" x2="32" y2="56" stroke="rgba(255,255,255,0.65)" stroke-width="1.2" />
+        <defs>
+          <linearGradient id="crestGrad" x1="16" y1="8" x2="48" y2="56" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ff9f43" />
+            <stop offset="50%" stop-color="#ffffff" />
+            <stop offset="100%" stop-color="#48c9b0" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <h1>Collide-o-Scope</h1>
+      <p class="title-tagline">Rotate colliding worlds to mend the sky.</p>
+      <div class="title-actions">
+        <button class="play-glow-btn" id="btn-play">Play</button>
+        <button class="secondary-btn" id="btn-instructions">Instructions</button>
+      </div>
+      <div style="margin-top:16px; font-size:0.72rem; letter-spacing:0.08em; color:rgba(229,198,135,0.62);">
+        (c) Daniel Callegari
+      </div>
+      <div class="instructions-panel hidden" id="instructions-panel">
+        <div class="inst-rule">
+          <strong>Fire + Ice = Obsidian &amp; Steam:</strong> Rotate the glowing fracture seam over molten magma to flash-cool it into solid obsidian stairs and rising steam updrafts. Avoid uncooled lava, floating embers, spikes, and the abyss!
+        </div>
+        <div style="margin-bottom:10px; font-size:0.75rem; line-height:1.5; color:rgba(234,224,200,0.92);">
+          <strong style="color:#e5c687;">Color Roles:</strong><br/>
+          • <span style="color:#ff9f43; font-weight:600;">Orange / Red (Magma):</span> Molten hazard — rotate the seam over it to cool it.<br/>
+          • <span style="color:#9feaf9; font-weight:600;">Black / Cyan Edge (Obsidian):</span> Solid cooled stone with rising steam updrafts.<br/>
+          • <span style="color:#48c9b0; font-weight:600;">Teal / Ice (Glacial):</span> Solid frozen platforms &amp; sharp icicle spikes.<br/>
+          • <span style="color:#a89a86; font-weight:600;">Dark Stone:</span> Always solid Observatory ruins.<br/>
+          • <span style="color:#ff5e57; font-weight:600;">Glowing Crimson Orbs:</span> Moving ember hazards — shatter you on contact.
+        </div>
+        <div class="inst-grid">
+          <div><span class="kbd">A/D</span> or Arrows — Move</div>
+          <div><span class="kbd">Space/W/↑</span> — Jump</div>
+          <div><span class="kbd">Shift</span> — Refract Dash</div>
+          <div><span class="kbd">Q/E</span> or Scroll — Rotate Ring</div>
+          <div><span class="kbd">Ctrl/C</span> — Focus Slow-Mo</div>
+          <div><span class="kbd">R</span> — Reset Room</div>
+        </div>
+        <div style="margin-top:10px; text-align:right; font-size:0.68rem; color:rgba(229,198,135,0.55); letter-spacing:0.06em;">
+          v 0.1
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       COLLIDE-O-SCOPE — Single-Page Playable Prototype
+       Architecture:
+         1. Procedural Web Audio Engine (Drones, Latch, Slide, Ping, Steam)
+         2. Level Definitions (3 handcrafted puzzle rooms)
+         3. Snap-to-Detent Ring Rotation + Refraction Focus Slow-Mo
+         4. Collision Seam Physics (Magma + Ice -> Obsidian & Steam Geysers)
+         5. Prism Platforming (Coyote Time, Jump Buffer, Dash, Anti-Crush)
+         6. Ornate Brass Telescope Aperture, Parallax & Prismatic Rendering
+    ===================================================================== */
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Logical simulation coordinate space (centered at 0,0 inside a radius-340 lens)
+    const WORLD_SIZE = 720;
+    const LENS_RADIUS = 300;
+    const HALF = WORLD_SIZE / 2;
+
+    // UI Elements
+    const roomLabelEl = document.getElementById('room-label');
+    const btnGuide = document.getElementById('btn-guide');
+    const btnReset = document.getElementById('btn-reset');
+    const btnAudio = document.getElementById('btn-audio');
+    const audioDot = document.getElementById('audio-dot');
+    const bannerOverlay = document.getElementById('banner-overlay');
+    const bannerTitle = document.getElementById('banner-title');
+    const bannerDesc = document.getElementById('banner-desc');
+    const bannerBtn = document.getElementById('banner-btn');
+    const titleOverlay = document.getElementById('title-overlay');
+    const btnPlay = document.getElementById('btn-play');
+    const btnInstructions = document.getElementById('btn-instructions');
+    const instructionsPanel = document.getElementById('instructions-panel');
+
+    /* ---------------------------------------------------------------------
+       1. PROCEDURAL WEB AUDIO ENGINE (D Dorian Music Box / Glass Harp)
+    --------------------------------------------------------------------- */
+    const Sound = {
+      ctx: null,
+      enabled: false,
+      master: null,
+      musicTimer: null,
+      stepIdx: 0,
+      chordIdx: 0,
+      reverbGain: null,
+      // D Dorian frequencies: D, E, F, G, A, B, C
+      chords: [
+        [146.83, 220.00, 261.63, 329.63], // Dm7
+        [196.00, 246.94, 293.66, 392.00], // G (IV)
+        [174.61, 220.00, 261.63, 329.63], // Fmaj7
+        [220.00, 261.63, 329.63, 392.00]  // Am7
+      ],
+      melody: [
+        587.33, 659.25, 698.46, 880.00, 659.25, 587.33, 523.25, 440.00,
+        587.33, 783.99, 698.46, 659.25, 587.33, 523.25, 587.33, 440.00,
+        523.25, 659.25, 783.99, 880.00, 783.99, 698.46, 659.25, 523.25,
+        587.33, 659.25, 523.25, 440.00, 392.00, 440.00, 523.25, 587.33
+      ],
+      init() {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          return;
+        }
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.55;
+          this.master.connect(this.ctx.destination);
+
+          // Soft stereo delay for dreamy glass-harp resonance (no white noise!)
+          const delay = this.ctx.createDelay();
+          delay.delayTime.value = 0.38;
+          const fb = this.ctx.createGain();
+          fb.gain.value = 0.32;
+          const dFilter = this.ctx.createBiquadFilter();
+          dFilter.type = 'lowpass';
+          dFilter.frequency.value = 1800;
+
+          this.reverbGain = this.ctx.createGain();
+          this.reverbGain.gain.value = 0.38;
+          this.reverbGain.connect(delay);
+          delay.connect(dFilter);
+          dFilter.connect(fb);
+          fb.connect(delay);
+          dFilter.connect(this.master);
+
+          this.enabled = true;
+          audioDot.classList.add('on');
+          this.startMelodyLoop();
+        } catch (e) {
+          console.warn('Audio init failed:', e);
+        }
+      },
+      toggle() {
+        if (!this.ctx) {
+          this.init();
+          return;
+        }
+        this.enabled = !this.enabled;
+        this.master.gain.setTargetAtTime(this.enabled ? 0.55 : 0.0, this.ctx.currentTime, 0.08);
+        audioDot.classList.toggle('on', this.enabled);
+      },
+      startMelodyLoop() {
+        if (this.musicTimer) return;
+        const tick = () => {
+          if (this.ctx && this.enabled && this.ctx.state === 'running') {
+            const now = this.ctx.currentTime;
+            // Every 4 notes, trigger a warm, breathing sine/triangle pad chord swell
+            if (this.stepIdx % 8 === 0) {
+              this.playPadChord(this.chords[this.chordIdx % this.chords.length], now, 3.6);
+              this.chordIdx++;
+            }
+            // Play gentle celesta / music-box arpeggio note
+            const freq = this.melody[this.stepIdx % this.melody.length];
+            const pan = Math.sin(this.stepIdx * 0.7) * 0.45;
+            this.playChime(freq, now, 0.075, 1.5, pan);
+            // Delicate octave sparkle on every 4th beat
+            if (this.stepIdx % 4 === 0) {
+              this.playChime(freq * 0.5, now, 0.045, 2.0, -pan * 0.5);
+            }
+            this.stepIdx++;
+          }
+          this.musicTimer = setTimeout(tick, 440);
+        };
+        tick();
+      },
+      playPadChord(freqs, startTime, duration) {
+        const chordGain = this.ctx.createGain();
+        chordGain.gain.setValueAtTime(0.0001, startTime);
+        chordGain.gain.linearRampToValueAtTime(0.045, startTime + duration * 0.35);
+        chordGain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 520;
+        chordGain.connect(lp);
+        lp.connect(this.master);
+
+        freqs.forEach((f) => {
+          const osc = this.ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, startTime);
+          osc.connect(chordGain);
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.1);
+        });
+      },
+      playChime(freq, startTime, volume, duration, panVal = 0) {
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const panner = this.ctx.createStereoPanner();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, startTime);
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, startTime);
+
+        const overGain = this.ctx.createGain();
+        overGain.gain.value = 0.16;
+
+        gain.gain.setValueAtTime(0.0001, startTime);
+        gain.gain.linearRampToValueAtTime(volume, startTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+        panner.pan.value = panVal;
+        osc.connect(gain);
+        overtone.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(panner);
+        panner.connect(this.master);
+        if (this.reverbGain) panner.connect(this.reverbGain);
+
+        osc.start(startTime);
+        overtone.start(startTime);
+        osc.stop(startTime + duration + 0.05);
+        overtone.stop(startTime + duration + 0.05);
+      },
+      updateAmbience() {
+        // Melody loop runs cleanly and softly without continuous noise or buzz
+      },
+      playLatch() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        // Soft wooden/brass clockwork detent tick
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(85, now + 0.055);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      },
+      playLockPing() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        // Pleasant crystalline obsidian cooling chime
+        this.playChime(1174.66, now, 0.09, 0.55, 0.15); // D6
+        this.playChime(880.00, now + 0.04, 0.06, 0.65, -0.15); // A5
+      },
+      playJump() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.11);
+        gain.gain.setValueAtTime(0.085, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.15);
+      },
+      playLand() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.055);
+        gain.gain.setValueAtTime(0.07, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+        osc.connect(gain);
+        gain.connect(this.master);
+        osc.start(now);
+        osc.stop(now + 0.075);
+      },
+      playDash() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        this.playChime(987.77, now, 0.08, 0.28, 0);
+      },
+      playGoal() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        const notes = [587.33, 739.99, 880.0, 1174.66, 1479.98]; // Radiant D major arpeggio
+        notes.forEach((freq, i) => {
+          this.playChime(freq, now + i * 0.08, 0.11, 1.1, (i - 2) * 0.2);
+        });
+      },
+      playDeath() {
+        if (!this.ctx || !this.enabled) return;
+        const now = this.ctx.currentTime;
+        // Musical descending crystalline glass shatter (zero harsh noise)
+        const shards = [
+          { f: 1567.98, t: 0.00, p: -0.45, d: 0.55 },
+          { f: 1318.51, t: 0.04, p: 0.40, d: 0.52 },
+          { f: 1046.50, t: 0.09, p: -0.25, d: 0.58 },
+          { f: 880.00,  t: 0.14, p: 0.25, d: 0.62 },
+          { f: 659.25,  t: 0.20, p: -0.10, d: 0.70 },
+          { f: 440.00,  t: 0.27, p: 0.05, d: 0.85 }
+        ];
+        shards.forEach((s) => {
+          this.playChime(s.f, now + s.t, 0.085, s.d, s.p);
+        });
+      }
+    };
+
+    /* ---------------------------------------------------------------------
+       2. HANDCRAFTED PUZZLE ROOMS (10 Levels — Reachability Verified!)
+       Jump apex ≈ 95px | Horizontal jump reach ≈ 180px | Dash ≈ +75px
+       Steam updraft lifts smoothly up to -320px/s along active seams.
+       Hazards:
+         - { x, y, r, axis: 'x'|'y', range, speed, phase }  (Ember Orb)
+         - { x, y, w, h, type: 'spike' }                   (Icicle Spikes)
+    --------------------------------------------------------------------- */
+    const LEVELS = [
+      {
+        name: 'Shard I · 1/10',
+        title: 'The Fracture',
+        desc: 'Rotate the lens (Q/E) so the glowing seam cools the magma pools into obsidian stairs and steam updrafts.',
+        hint: 'Rotate (Q / E) to cool magma → obsidian',
+        spawn: { x: -165, y: 115 },
+        goal: { x: 145, y: -115 },
+        initialAngle: 0,
+        platforms: [
+          { x: -230, y: 145, w: 135, h: 28, type: 'stone' },
+          { x: -100, y: 155, w: 205, h: 28, type: 'magma' },
+          { x: -55, y: 78, w: 115, h: 24, type: 'magma' },
+          { x: 55, y: 12, w: 125, h: 24, type: 'ice' },
+          { x: 85, y: -72, w: 120, h: 24, type: 'ice' },
+          { x: -195, y: -85, w: 95, h: 22, type: 'stone' }
+        ],
+        hazards: []
+      },
+      {
+        name: 'Shard II · 2/10',
+        title: 'Steam Ascent',
+        desc: 'Align the seam beneath you to ride a vertical steam geyser into the glacial canopy.',
+        hint: null,
+        spawn: { x: -155, y: 145 },
+        goal: { x: 10, y: -168 },
+        initialAngle: -Math.PI / 4,
+        platforms: [
+          { x: -215, y: 178, w: 125, h: 26, type: 'stone' },
+          { x: -95, y: 180, w: 195, h: 28, type: 'magma' },
+          { x: 95, y: 112, w: 120, h: 24, type: 'ice' },
+          { x: -165, y: 28, w: 110, h: 22, type: 'magma' },
+          { x: 65, y: -8, w: 110, h: 22, type: 'ice' },
+          { x: -50, y: -120, w: 115, h: 22, type: 'stone' }
+        ],
+        hazards: []
+      },
+      {
+        name: 'Shard III · 3/10',
+        title: 'The Focal Point',
+        desc: 'Hold Ctrl for Focus slow-motion and chain obsidian stepping stones straight to the Primary Mirror.',
+        hint: null,
+        spawn: { x: -175, y: 130 },
+        goal: { x: 168, y: -130 },
+        initialAngle: Math.PI / 4,
+        platforms: [
+          { x: -230, y: 160, w: 110, h: 24, type: 'stone' },
+          { x: -120, y: 92, w: 105, h: 22, type: 'magma' },
+          { x: -30, y: 22, w: 95, h: 22, type: 'ice' },
+          { x: 42, y: -44, w: 100, h: 22, type: 'magma' },
+          { x: 118, y: -92, w: 105, h: 22, type: 'ice' },
+          { x: 55, y: 135, w: 115, h: 24, type: 'magma' }
+        ],
+        hazards: [
+          { x: 15, y: -5, r: 10, axis: 'x', range: 48, speed: 1.8, phase: 0 }
+        ]
+      },
+      {
+        name: 'Shard IV · 4/10',
+        title: 'Ember Drift',
+        desc: 'Watch the patrolling Ember Orb as you cool the bridge across the chasm.',
+        hint: null,
+        spawn: { x: -195, y: 110 },
+        goal: { x: 185, y: -95 },
+        initialAngle: 0,
+        platforms: [
+          { x: -245, y: 140, w: 105, h: 24, type: 'stone' },
+          { x: -115, y: 140, w: 115, h: 24, type: 'magma' },
+          { x: 25, y: 95, w: 110, h: 22, type: 'ice' },
+          { x: -75, y: 18, w: 115, h: 22, type: 'magma' },
+          { x: 75, y: -25, w: 100, h: 22, type: 'ice' },
+          { x: 135, y: -62, w: 100, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -10, y: 80, r: 10, axis: 'y', range: 45, speed: 2.0, phase: 0.5 },
+          { x: 115, y: -75, r: 10, axis: 'x', range: 40, speed: 1.9, phase: 2.1 }
+        ]
+      },
+      {
+        name: 'Shard V · 5/10',
+        title: 'Frostbite Ridge',
+        desc: 'Time your jumps cleanly between the glacial spikes.',
+        hint: null,
+        spawn: { x: -185, y: 125 },
+        goal: { x: 165, y: -125 },
+        initialAngle: Math.PI / 4,
+        platforms: [
+          { x: -235, y: 155, w: 100, h: 24, type: 'stone' },
+          { x: -115, y: 115, w: 130, h: 24, type: 'ice' },
+          { x: -72, y: 99, w: 32, h: 16, type: 'spike' },
+          { x: 25, y: 60, w: 110, h: 22, type: 'magma' },
+          { x: -65, y: -10, w: 115, h: 22, type: 'ice' },
+          { x: -20, y: -26, w: 32, h: 16, type: 'spike' },
+          { x: 80, y: -88, w: 130, h: 24, type: 'stone' }
+        ],
+        hazards: [
+          { x: 45, y: -40, r: 10, axis: 'y', range: 42, speed: 2.2, phase: 0 }
+        ]
+      },
+      {
+        name: 'Shard VI · 6/10',
+        title: 'Thermal Spiral',
+        desc: 'Chain two rotating steam updrafts while weaving past floating embers.',
+        hint: null,
+        spawn: { x: -165, y: 165 },
+        goal: { x: -10, y: -185 },
+        initialAngle: 0,
+        platforms: [
+          { x: -215, y: 192, w: 110, h: 22, type: 'stone' },
+          { x: -95, y: 175, w: 130, h: 24, type: 'magma' },
+          { x: 65, y: 105, w: 115, h: 24, type: 'ice' },
+          { x: 105, y: 89, w: 30, h: 16, type: 'spike' },
+          { x: -120, y: 35, w: 115, h: 22, type: 'magma' },
+          { x: 15, y: -45, w: 115, h: 22, type: 'ice' },
+          { x: -65, y: -140, w: 115, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -10, y: 75, r: 11, axis: 'x', range: 55, speed: 2.1, phase: 0 },
+          { x: 5, y: -88, r: 10, axis: 'x', range: 50, speed: 2.3, phase: 1.4 }
+        ]
+      },
+      {
+        name: 'Shard VII · 7/10',
+        title: 'Obsidian Gauntlet',
+        desc: 'Precision hops across alternating lava seams guarded by twin orbs.',
+        hint: null,
+        spawn: { x: -200, y: 95 },
+        goal: { x: 190, y: -80 },
+        initialAngle: -Math.PI / 4,
+        platforms: [
+          { x: -245, y: 125, w: 95, h: 22, type: 'stone' },
+          { x: -135, y: 115, w: 90, h: 22, type: 'magma' },
+          { x: -30, y: 85, w: 90, h: 22, type: 'magma' },
+          { x: 75, y: 50, w: 90, h: 22, type: 'ice' },
+          { x: 102, y: 34, w: 28, h: 16, type: 'spike' },
+          { x: 135, y: -45, w: 105, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -85, y: 58, r: 10, axis: 'y', range: 44, speed: 2.4, phase: 0 },
+          { x: 25, y: 22, r: 10, axis: 'y', range: 48, speed: 2.2, phase: 1.6 }
+        ]
+      },
+      {
+        name: 'Shard VIII · 8/10',
+        title: 'Mirror Labyrinth',
+        desc: 'Use Refract Dash (Shift) to dart past the oscillating crimson orbs.',
+        hint: null,
+        spawn: { x: -180, y: 155 },
+        goal: { x: 175, y: -145 },
+        initialAngle: Math.PI / 2,
+        platforms: [
+          { x: -228, y: 185, w: 105, h: 22, type: 'stone' },
+          { x: -110, y: 145, w: 110, h: 22, type: 'ice' },
+          { x: 25, y: 125, w: 115, h: 24, type: 'magma' },
+          { x: 115, y: 42, w: 95, h: 22, type: 'ice' },
+          { x: -55, y: -25, w: 120, h: 22, type: 'magma' },
+          { x: 115, y: -108, w: 110, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -45, y: 85, r: 10, axis: 'x', range: 52, speed: 2.5, phase: 0.4 },
+          { x: 10, y: -72, r: 10, axis: 'x', range: 58, speed: 2.3, phase: 2.2 }
+        ]
+      },
+      {
+        name: 'Shard IX · 9/10',
+        title: 'Shattered Meridian',
+        desc: 'Hold Focus slow-motion (Ctrl) to rotate mid-air between narrow ice ledges.',
+        hint: null,
+        spawn: { x: -195, y: 140 },
+        goal: { x: 0, y: -192 },
+        initialAngle: -Math.PI / 2,
+        platforms: [
+          { x: -242, y: 170, w: 98, h: 22, type: 'stone' },
+          { x: -120, y: 115, w: 95, h: 22, type: 'magma' },
+          { x: -15, y: 115, w: 95, h: 22, type: 'ice' },
+          { x: 18, y: 99, w: 30, h: 16, type: 'spike' },
+          { x: 95, y: 45, w: 100, h: 22, type: 'magma' },
+          { x: -120, y: -35, w: 105, h: 22, type: 'ice' },
+          { x: 35, y: -95, w: 95, h: 22, type: 'magma' },
+          { x: -55, y: -155, w: 110, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -25, y: 35, r: 11, axis: 'y', range: 48, speed: 2.5, phase: 0 },
+          { x: -65, y: -88, r: 10, axis: 'x', range: 42, speed: 2.6, phase: 1.5 }
+        ]
+      },
+      {
+        name: 'Shard X · 10/10',
+        title: 'The Grand Kaleidoscope',
+        desc: 'Final ascent! Master every steam updraft, obsidian step, and ember orb.',
+        hint: null,
+        spawn: { x: -190, y: 155 },
+        goal: { x: 165, y: -162 },
+        initialAngle: Math.PI / 4,
+        platforms: [
+          { x: -235, y: 185, w: 100, h: 22, type: 'stone' },
+          { x: -115, y: 135, w: 95, h: 22, type: 'magma' },
+          { x: 5, y: 135, w: 95, h: 22, type: 'ice' },
+          { x: 38, y: 119, w: 30, h: 16, type: 'spike' },
+          { x: 115, y: 65, w: 95, h: 22, type: 'magma' },
+          { x: -20, y: -5, w: 100, h: 22, type: 'ice' },
+          { x: -135, y: -65, w: 100, h: 22, type: 'magma' },
+          { x: -10, y: -115, w: 95, h: 22, type: 'ice' },
+          { x: 112, y: -125, w: 108, h: 22, type: 'stone' }
+        ],
+        hazards: [
+          { x: -45, y: 80, r: 10, axis: 'x', range: 50, speed: 2.7, phase: 0 },
+          { x: 65, y: -42, r: 10, axis: 'y', range: 46, speed: 2.6, phase: 1.2 },
+          { x: 40, y: -165, r: 10, axis: 'x', range: 45, speed: 2.5, phase: 2.4 }
+        ]
+      }
+    ];
+
+    /* ---------------------------------------------------------------------
+       3. GAME STATE
+    --------------------------------------------------------------------- */
+    let currentLevelIdx = 0;
+    let levelComplete = false;
+    let gameWon = false;
+    let gameStarted = false;
+    let deathTimer = 0;
+    let deathFlash = 0;
+    let shatterShards = [];
+    const STEP_RAD = Math.PI / 4; // 45° magnetic detents
+    let ringAngle = 0;
+    let targetRingAngle = 0;
+    let ringLocked = true;
+    let ghostArcAlpha = 0;
+
+    // Juice & Focus
+    let timeScale = 1.0;
+    let focusActive = false;
+    let hitstopTimer = 0;
+    let chromaPulse = 0;
+    let shakeMag = 0;
+    let globalTime = 0;
+
+    // Prism (Player) State
+    const prism = {
+      x: -165,
+      y: 115,
+      vx: 0,
+      vy: 0,
+      r: 12,
+      w: 22,
+      h: 28,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      dashTimer: 0,
+      dashCooldown: 0,
+      dashDir: 1,
+      facing: 1,
+      squashX: 1,
+      squashY: 1,
+      inSteam: false,
+      trail: [],
+      biomeColor: '#e67e22'
+    };
+
+    // Particles
+    let steamParticles = [];
+    let snowParticles = [];
+    let emberParticles = [];
+    let burstParticles = [];
+
+    // Init ambient snow & embers
+    for (let i = 0; i < 42; i++) {
+      snowParticles.push({
+        x: (Math.random() - 0.5) * LENS_RADIUS * 2,
+        y: (Math.random() - 0.5) * LENS_RADIUS * 2,
+        s: 1.5 + Math.random() * 2.5,
+        vy: 18 + Math.random() * 28,
+        vx: -8 + Math.random() * 16
+      });
+    }
+    for (let i = 0; i < 36; i++) {
+      emberParticles.push({
+        x: (Math.random() - 0.5) * LENS_RADIUS * 2,
+        y: (Math.random() - 0.5) * LENS_RADIUS * 2,
+        s: 1.4 + Math.random() * 2.4,
+        vy: -(16 + Math.random() * 34),
+        vx: -10 + Math.random() * 20,
+        a: 0.4 + Math.random() * 0.6
+      });
+    }
+
+    // Input State
+    const keys = {};
+    const touchState = { left: false, right: false, jump: false, focus: false };
+
+    /* ---------------------------------------------------------------------
+       4. INPUT HANDLERS
+    --------------------------------------------------------------------- */
+    function rotateRing(dir) {
+      Sound.init();
+      if (ringLocked) {
+        ringLocked = false;
+        Sound.playLatch();
+      }
+      targetRingAngle += dir * STEP_RAD;
+      ghostArcAlpha = 1.0;
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const code = e.code;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+        e.preventDefault();
+      }
+      // Allow pressing Space bar to advance when level complete banner is visible
+      if (code === 'Space' && levelComplete && bannerOverlay.classList.contains('show')) {
+        bannerBtn.click();
+        return;
+      }
+      if (!keys[code]) {
+        keys[code] = true;
+        if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
+          prism.jumpBufferTimer = 0.13;
+          Sound.init();
+        } else if (code === 'ShiftLeft' || code === 'ShiftRight') {
+          triggerDash();
+        } else if (code === 'KeyQ') {
+          rotateRing(-1);
+        } else if (code === 'KeyE') {
+          rotateRing(1);
+        } else if (code === 'KeyR') {
+          loadLevel(currentLevelIdx);
+        }
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+    });
+
+    // Mouse wheel & click on canvas for ring rotation
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      rotateRing(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      rotateRing(1);
+    });
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0) rotateRing(-1);
+    });
+
+    // Touch / Button Bindings
+    function bindHold(id, prop) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = (e) => { e.preventDefault(); Sound.init(); touchState[prop] = true; if (prop === 'jump') prism.jumpBufferTimer = 0.13; };
+      const end = (e) => { e.preventDefault(); touchState[prop] = false; };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('mousedown', start);
+      window.addEventListener('touchend', end);
+      window.addEventListener('mouseup', end);
+    }
+    bindHold('tc-left', 'left');
+    bindHold('tc-right', 'right');
+    bindHold('tc-jump', 'jump');
+    bindHold('tc-focus', 'focus');
+
+    document.getElementById('tc-dash').addEventListener('click', (e) => { e.preventDefault(); Sound.init(); triggerDash(); });
+    document.getElementById('tc-ccw').addEventListener('click', (e) => { e.preventDefault(); rotateRing(-1); });
+    document.getElementById('tc-cw').addEventListener('click', (e) => { e.preventDefault(); rotateRing(1); });
+
+    btnReset.addEventListener('click', () => loadLevel(currentLevelIdx));
+    btnAudio.addEventListener('click', () => Sound.toggle());
+    btnPlay.addEventListener('click', () => {
+      Sound.init();
+      gameStarted = true;
+      titleOverlay.classList.add('hidden');
+      instructionsPanel.classList.add('hidden');
+    });
+    btnInstructions.addEventListener('click', () => {
+      instructionsPanel.classList.toggle('hidden');
+    });
+    btnGuide.addEventListener('click', () => {
+      if (titleOverlay.classList.contains('hidden')) {
+        btnPlay.textContent = 'Resume';
+        instructionsPanel.classList.remove('hidden');
+        titleOverlay.classList.remove('hidden');
+      } else {
+        titleOverlay.classList.add('hidden');
+      }
+    });
+    bannerBtn.addEventListener('click', () => {
+      bannerOverlay.classList.remove('show');
+      if (gameWon) {
+        gameWon = false;
+        loadLevel(0);
+      } else {
+        loadLevel((currentLevelIdx + 1) % LEVELS.length);
+      }
+    });
+
+    function triggerDash() {
+      if (prism.dashCooldown > 0 || prism.dashTimer > 0) return;
+      Sound.init();
+      Sound.playDash();
+      prism.dashTimer = 0.14;
+      prism.dashCooldown = 0.55;
+      prism.vy = 0;
+      prism.vx = prism.facing * 520;
+      prism.squashX = 1.45;
+      prism.squashY = 0.65;
+      spawnBurst(prism.x, prism.y, '#e8f8f5', 14);
+    }
+
+    function spawnBurst(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 60 + Math.random() * 190;
+        burstParticles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.55,
+          r: 2 + Math.random() * 3,
+          color
+        });
+      }
+    }
+
+    /* ---------------------------------------------------------------------
+       5. SEAM & LEVEL HELPERS
+    --------------------------------------------------------------------- */
+    function loadLevel(idx) {
+      currentLevelIdx = idx;
+      const lvl = LEVELS[idx];
+      roomLabelEl.textContent = lvl.name;
+      prism.x = lvl.spawn.x;
+      prism.y = lvl.spawn.y;
+      prism.vx = 0;
+      prism.vy = 0;
+      prism.trail = [];
+      prism.grounded = false;
+      prism.dashTimer = 0;
+      prism.dashCooldown = 0;
+      ringAngle = lvl.initialAngle;
+      targetRingAngle = lvl.initialAngle;
+      ringLocked = true;
+      levelComplete = false;
+      bannerOverlay.classList.remove('show');
+    }
+
+    // Distance from a world point (px, py) to the rotating seam line.
+    // The seam line is a diameter passing through (0,0) perpendicular to the biome axis.
+    function signedDistToSeam(px, py) {
+      const nx = Math.cos(ringAngle);
+      const ny = Math.sin(ringAngle);
+      return px * nx + py * ny;
+    }
+
+    function isPlatformSolid(p) {
+      if (p.type === 'spike') return false;
+      if (p.type === 'stone' || p.type === 'ice' || p.type === 'obsidian') return true;
+      // Magma tiles cool into solid obsidian when within the prismatic collision seam band!
+      const cx = p.x + p.w * 0.5;
+      const cy = p.y + p.h * 0.5;
+      const d = Math.abs(signedDistToSeam(cx, cy));
+      return d < 125;
+    }
+
+    function getActiveSteamZones() {
+      const lvl = LEVELS[currentLevelIdx];
+      const zones = [];
+      for (const p of lvl.platforms) {
+        if (p.type !== 'magma') continue;
+        const cx = p.x + p.w * 0.5;
+        const cy = p.y;
+        if (Math.abs(signedDistToSeam(cx, cy)) < 95) {
+          zones.push({ x: cx - 34, y: cy - 175, w: 68, h: 175, baseY: cy });
+        }
+      }
+      return zones;
+    }
+
+    /* ---------------------------------------------------------------------
+       6. CANVAS RESIZE (Responsive High-DPI)
+    --------------------------------------------------------------------- */
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    /* ---------------------------------------------------------------------
+       7. UPDATE LOOP
+    --------------------------------------------------------------------- */
+    let lastTs = 0;
+
+    function update(rawDt) {
+      const unscaledDt = Math.min(rawDt, 0.05);
+      globalTime += unscaledDt;
+
+      // Death shatter freeze & visual effect before smooth respawn
+      if (deathTimer > 0) {
+        deathTimer -= unscaledDt;
+        deathFlash = Math.max(0, deathFlash - unscaledDt * 2.8);
+        chromaPulse = Math.max(0, chromaPulse - unscaledDt * 2.4);
+        shakeMag = Math.max(0, shakeMag - unscaledDt * 18);
+        for (let i = shatterShards.length - 1; i >= 0; i--) {
+          const sh = shatterShards[i];
+          sh.x += sh.vx * unscaledDt;
+          sh.y += sh.vy * unscaledDt;
+          sh.vy += 120 * unscaledDt;
+          sh.rot += sh.vrot * unscaledDt;
+          sh.life -= unscaledDt;
+          if (sh.life <= 0) shatterShards.splice(i, 1);
+        }
+        updateParticles(unscaledDt * 0.45);
+        if (deathTimer <= 0) {
+          loadLevel(currentLevelIdx);
+        }
+        return;
+      }
+
+      // Hitstop freeze frame for juicy ring-lock impact
+      if (hitstopTimer > 0) {
+        hitstopTimer -= unscaledDt;
+        return;
+      }
+
+      // Pause physics while viewing Title / Guide overlay
+      if (!gameStarted || !titleOverlay.classList.contains('hidden')) {
+        updateParticles(unscaledDt * 0.4);
+        return;
+      }
+
+      // Focus slow-mo (Ctrl / C / ArrowDown / Touch Focus)
+      focusActive = !!(keys['ControlLeft'] || keys['ControlRight'] || keys['KeyC'] || keys['ArrowDown'] || touchState.focus);
+      const targetScale = focusActive ? 0.3 : 1.0;
+      timeScale += (targetScale - timeScale) * (1 - Math.exp(-10 * unscaledDt));
+      const dt = unscaledDt * timeScale;
+
+      // Exponential snap-to-detent ring rotation (always responsive via unscaledDt!)
+      if (!ringLocked) {
+        const weight = 1 - Math.exp(-13 * unscaledDt);
+        ringAngle += (targetRingAngle - ringAngle) * weight;
+        if (Math.abs(targetRingAngle - ringAngle) < 0.004) {
+          ringAngle = targetRingAngle;
+          ringLocked = true;
+          hitstopTimer = 0.032; // ~2 frames hitstop
+          chromaPulse = 1.0;
+          shakeMag = 5.5;
+          Sound.playLockPing();
+          // Anti-crush check right after lock
+          enforceAntiCrush();
+        }
+      }
+
+      ghostArcAlpha = Math.max(0, ghostArcAlpha - unscaledDt * 1.4);
+      chromaPulse = Math.max(0, chromaPulse - unscaledDt * 3.8);
+      shakeMag = Math.max(0, shakeMag - unscaledDt * 24);
+
+      if (levelComplete) {
+        updateParticles(dt);
+        return;
+      }
+
+      const lvl = LEVELS[currentLevelIdx];
+      const moveLeft = keys['KeyA'] || keys['ArrowLeft'] || touchState.left;
+      const moveRight = keys['KeyD'] || keys['ArrowRight'] || touchState.right;
+      const inputX = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+      if (inputX !== 0) prism.facing = inputX;
+
+      // Cooldowns & timers
+      prism.coyoteTimer = prism.grounded ? 0.12 : Math.max(0, prism.coyoteTimer - dt);
+      prism.jumpBufferTimer = Math.max(0, prism.jumpBufferTimer - dt);
+      prism.dashCooldown = Math.max(0, prism.dashCooldown - dt);
+
+      // Horizontal Movement
+      if (prism.dashTimer > 0) {
+        prism.dashTimer -= dt;
+      } else {
+        const maxSpeed = 240;
+        const accel = prism.grounded ? 1900 : 1200;
+        const targetVx = inputX * maxSpeed;
+        if (prism.vx < targetVx) prism.vx = Math.min(targetVx, prism.vx + accel * dt);
+        else if (prism.vx > targetVx) prism.vx = Math.max(targetVx, prism.vx - accel * dt);
+      }
+
+      // Gravity & Steam Updrafts
+      const steamZones = getActiveSteamZones();
+      prism.inSteam = false;
+      for (const z of steamZones) {
+        if (prism.x > z.x && prism.x < z.x + z.w && prism.y > z.y && prism.y < z.baseY + 8) {
+          prism.inSteam = true;
+          prism.vy -= 1480 * dt;
+          if (prism.vy < -320) prism.vy = -320;
+        }
+      }
+
+      if (prism.dashTimer <= 0) {
+        prism.vy += (prism.inSteam ? 320 : 980) * dt;
+        if (prism.vy > 580) prism.vy = 580;
+      }
+
+      // Jump (Coyote Time + Jump Buffering)
+      if (prism.jumpBufferTimer > 0 && prism.coyoteTimer > 0) {
+        prism.vy = -425;
+        prism.grounded = false;
+        prism.coyoteTimer = 0;
+        prism.jumpBufferTimer = 0;
+        prism.squashX = 0.72;
+        prism.squashY = 1.32;
+        Sound.playJump();
+        spawnBurst(prism.x, prism.y + prism.h * 0.45, prism.biomeColor, 7);
+      }
+
+      // Integrate Position & Resolve Platform Collisions
+      const prevGrounded = prism.grounded;
+      prism.grounded = false;
+
+      // X axis
+      prism.x += prism.vx * dt;
+      for (const p of lvl.platforms) {
+        if (!isPlatformSolid(p)) continue;
+        if (rectOverlap(prism.x - prism.w / 2, prism.y - prism.h / 2, prism.w, prism.h, p.x, p.y, p.w, p.h)) {
+          if (prism.vx > 0) prism.x = p.x - prism.w / 2;
+          else if (prism.vx < 0) prism.x = p.x + p.w + prism.w / 2;
+          prism.vx = 0;
+        }
+      }
+
+      // Y axis
+      prism.y += prism.vy * dt;
+      for (const p of lvl.platforms) {
+        if (!isPlatformSolid(p)) continue;
+        if (rectOverlap(prism.x - prism.w / 2, prism.y - prism.h / 2, prism.w, prism.h, p.x, p.y, p.w, p.h)) {
+          if (prism.vy > 0) {
+            prism.y = p.y - prism.h / 2;
+            prism.vy = 0;
+            prism.grounded = true;
+          } else if (prism.vy < 0) {
+            prism.y = p.y + p.h + prism.h / 2;
+            prism.vy = 0;
+          }
+        }
+      }
+
+      // Uncooled molten magma & icicle spike hazard check
+      for (const p of lvl.platforms) {
+        if (p.type === 'magma' && !isPlatformSolid(p)) {
+          if (rectOverlap(prism.x - prism.w / 2, prism.y - prism.h / 2, prism.w, prism.h, p.x + 6, p.y + 4, p.w - 12, p.h - 6)) {
+            triggerDeath();
+            return;
+          }
+        } else if (p.type === 'spike') {
+          if (rectOverlap(prism.x - prism.w / 2, prism.y - prism.h / 2, prism.w, prism.h, p.x + 4, p.y + 4, p.w - 8, p.h - 4)) {
+            triggerDeath();
+            return;
+          }
+        }
+      }
+
+      // Floating Ember Orb hazard check
+      if (lvl.hazards) {
+        for (const hz of lvl.hazards) {
+          const hx = hz.x + (hz.axis === 'x' ? Math.sin(globalTime * hz.speed + hz.phase) * hz.range : 0);
+          const hy = hz.y + (hz.axis === 'y' ? Math.sin(globalTime * hz.speed + hz.phase) * hz.range : 0);
+          if (Math.hypot(prism.x - hx, prism.y - hy) < hz.r + prism.r * 0.78) {
+            triggerDeath();
+            return;
+          }
+        }
+      }
+
+      // Offscreen bottom abyss check
+      if (prism.y > LENS_RADIUS + 20) {
+        triggerDeath();
+        return;
+      }
+
+      if (prism.grounded && !prevGrounded) {
+        prism.squashX = 1.28;
+        prism.squashY = 0.76;
+        Sound.playLand();
+      }
+
+      // Smooth squash/stretch recovery
+      prism.squashX += (1 - prism.squashX) * Math.min(1, 14 * unscaledDt);
+      prism.squashY += (1 - prism.squashY) * Math.min(1, 14 * unscaledDt);
+
+      // Update Prism biome tint from which side of the seam it occupies
+      const seamSide = signedDistToSeam(prism.x, prism.y);
+      prism.biomeColor = seamSide < -28 ? '#ff9f43' : (seamSide > 28 ? '#5ce1e6' : '#e0f7fa');
+
+      // Trail ribbons
+      prism.trail.push({ x: prism.x, y: prism.y, color: prism.biomeColor, life: 0.25 });
+      for (let i = prism.trail.length - 1; i >= 0; i--) {
+        prism.trail[i].life -= dt;
+        if (prism.trail[i].life <= 0) prism.trail.splice(i, 1);
+      }
+
+      // Spawn active steam puffs
+      for (const z of steamZones) {
+        if (Math.random() < 0.45) {
+          steamParticles.push({
+            x: z.x + 8 + Math.random() * (z.w - 16),
+            y: z.baseY - 4,
+            vy: -(65 + Math.random() * 80),
+            vx: -12 + Math.random() * 24,
+            r: 8 + Math.random() * 14,
+            life: 0.9 + Math.random() * 0.5,
+            maxLife: 1.4
+          });
+        }
+      }
+
+      // Audio ambience panning
+      Sound.updateAmbience(ringAngle, steamZones.length, focusActive);
+
+      // Goal check (Primary Mirror crystal)
+      const gDist = Math.hypot(prism.x - lvl.goal.x, prism.y - lvl.goal.y);
+      if (gDist < 30) {
+        levelComplete = true;
+        Sound.playGoal();
+        spawnBurst(lvl.goal.x, lvl.goal.y, '#ffeaa7', 26);
+        spawnBurst(lvl.goal.x, lvl.goal.y, '#74f0ed', 22);
+        if (currentLevelIdx < LEVELS.length - 1) {
+          bannerTitle.textContent = 'Shard Aligned';
+          bannerDesc.textContent = `You stabilized ${lvl.title}. Ascending deeper into the Observatory of Mnemos.`;
+          bannerBtn.textContent = 'Next Shard';
+        } else {
+          gameWon = true;
+          bannerTitle.textContent = 'The Focal Point';
+          bannerDesc.textContent = 'All Shards hum in harmony. The Observatory becomes a permanent, living kaleidoscope.';
+          bannerBtn.textContent = 'Play Again';
+        }
+        bannerOverlay.classList.add('show');
+      }
+
+      updateParticles(dt);
+    }
+
+    function enforceAntiCrush() {
+      const lvl = LEVELS[currentLevelIdx];
+      for (const p of lvl.platforms) {
+        if (!isPlatformSolid(p)) continue;
+        if (rectOverlap(prism.x - prism.w / 2, prism.y - prism.h / 2, prism.w, prism.h, p.x, p.y, p.w, p.h)) {
+          // Safely pop Prism out to the nearest open edge
+          prism.y = p.y - prism.h / 2 - 4;
+          prism.vy = -120;
+          spawnBurst(prism.x, prism.y, '#ffffff', 12);
+        }
+      }
+    }
+
+    function triggerDeath() {
+      if (deathTimer > 0) return;
+      deathTimer = 0.72;
+      deathFlash = 0.75;
+      chromaPulse = 1.0;
+      shakeMag = 9.0;
+      Sound.playDeath();
+
+      // Radiate glowing faceted glass shards outward from Prism
+      shatterShards = [];
+      const colors = ['#ffffff', '#74f0ed', '#ff9f43', '#e5c687', '#c7ecee'];
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+        const spd = 95 + Math.random() * 210;
+        shatterShards.push({
+          x: prism.x,
+          y: prism.y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 45,
+          size: 5 + Math.random() * 8,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 14,
+          color: colors[i % colors.length],
+          life: 0.55 + Math.random() * 0.25,
+          maxLife: 0.8
+        });
+      }
+      spawnBurst(prism.x, prism.y, '#ffffff', 18);
+    }
+
+    function updateParticles(dt) {
+      for (let i = steamParticles.length - 1; i >= 0; i--) {
+        const s = steamParticles[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.r += 10 * dt;
+        s.life -= dt;
+        if (s.life <= 0) steamParticles.splice(i, 1);
+      }
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const b = burstParticles[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vx *= 0.94;
+        b.vy *= 0.94;
+        b.life -= dt;
+        if (b.life <= 0) burstParticles.splice(i, 1);
+      }
+      for (const s of snowParticles) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        if (s.y > LENS_RADIUS) { s.y = -LENS_RADIUS; s.x = (Math.random() - 0.5) * LENS_RADIUS * 2; }
+      }
+      for (const e of emberParticles) {
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        if (e.y < -LENS_RADIUS) { e.y = LENS_RADIUS; e.x = (Math.random() - 0.5) * LENS_RADIUS * 2; }
+      }
+    }
+
+    function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    /* ---------------------------------------------------------------------
+       8. RENDERING (Ornate Brass Aperture, Dual Biomes, Seam, Prism, HUD)
+    --------------------------------------------------------------------- */
+    function render() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const scale = Math.min(w, h) / WORLD_SIZE;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+
+      // Subtle screen shake on lock
+      if (shakeMag > 0.1) {
+        ctx.translate((Math.random() - 0.5) * shakeMag * scale, (Math.random() - 0.5) * shakeMag * scale);
+      }
+      ctx.scale(scale, scale);
+
+      // 1. Clip to interior circular glass lens
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, LENS_RADIUS, 0, Math.PI * 2);
+      ctx.clip();
+
+      // 2. Dual Contrasting Biome Backgrounds (rotated with ringAngle!)
+      ctx.save();
+      ctx.rotate(ringAngle);
+
+      // Left: Volcanic / Ember Foundry
+      const volGrad = ctx.createLinearGradient(-LENS_RADIUS, -LENS_RADIUS, 0, LENS_RADIUS);
+      volGrad.addColorStop(0, '#2a1109');
+      volGrad.addColorStop(0.55, '#592012');
+      volGrad.addColorStop(1, '#9c3614');
+      ctx.fillStyle = volGrad;
+      ctx.fillRect(-LENS_RADIUS * 1.4, -LENS_RADIUS * 1.4, LENS_RADIUS * 1.4, LENS_RADIUS * 2.8);
+
+      // Glowing magma pool backdrop glow
+      const magmaGlow = ctx.createRadialGradient(-160, 210, 20, -160, 210, 210);
+      magmaGlow.addColorStop(0, 'rgba(255, 130, 30, 0.5)');
+      magmaGlow.addColorStop(1, 'rgba(255, 80, 10, 0)');
+      ctx.fillStyle = magmaGlow;
+      ctx.fillRect(-LENS_RADIUS * 1.4, -LENS_RADIUS * 1.4, LENS_RADIUS * 1.4, LENS_RADIUS * 2.8);
+
+      // Right: Glacial / Frozen Meridian
+      const glaGrad = ctx.createLinearGradient(0, -LENS_RADIUS, LENS_RADIUS, LENS_RADIUS);
+      glaGrad.addColorStop(0, '#0f3045');
+      glaGrad.addColorStop(0.55, '#195a73');
+      glaGrad.addColorStop(1, '#2b8a99');
+      ctx.fillStyle = glaGrad;
+      ctx.fillRect(0, -LENS_RADIUS * 1.4, LENS_RADIUS * 1.4, LENS_RADIUS * 2.8);
+
+      // Crystalline god rays on glacial side
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      ctx.fillStyle = '#d4f7f5';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(40 + i * 70, -320);
+        ctx.lineTo(110 + i * 70, -320);
+        ctx.lineTo(-10 + i * 70, 320);
+        ctx.lineTo(-70 + i * 70, 320);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Ambient Embers (left) & Snow (right)
+      for (const e of emberParticles) {
+        if (e.x < 0) {
+          ctx.fillStyle = `rgba(255, 175, 70, ${e.a})`;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      for (const s of snowParticles) {
+        if (s.x >= 0) {
+          ctx.fillStyle = 'rgba(225, 248, 255, 0.72)';
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.s, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Jagged Prismatic Fracture Seam along X = 0 in rotated space
+      drawPrismaticSeam(ctx);
+
+      ctx.restore(); // end rotated biome bg
+
+      // 3. Draw Active Steam Geysers (world space)
+      const steamZones = getActiveSteamZones();
+      for (const z of steamZones) {
+        const sg = ctx.createLinearGradient(0, z.baseY, 0, z.y);
+        sg.addColorStop(0, 'rgba(235, 250, 255, 0.28)');
+        sg.addColorStop(1, 'rgba(235, 250, 255, 0.0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(z.x, z.y, z.w, z.h);
+      }
+
+      // 4. Steam puff particles
+      for (const s of steamParticles) {
+        const a = Math.max(0, s.life / s.maxLife) * 0.38;
+        ctx.fillStyle = `rgba(235, 250, 255, ${a})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Platforms
+      const lvl = LEVELS[currentLevelIdx];
+      for (const p of lvl.platforms) {
+        drawPlatform(ctx, p);
+      }
+
+      // 5b. Floating Ember Orb Hazards
+      if (lvl.hazards) {
+        for (const hz of lvl.hazards) {
+          const hx = hz.x + (hz.axis === 'x' ? Math.sin(globalTime * hz.speed + hz.phase) * hz.range : 0);
+          const hy = hz.y + (hz.axis === 'y' ? Math.sin(globalTime * hz.speed + hz.phase) * hz.range : 0);
+          const hg = ctx.createRadialGradient(hx, hy, 2, hx, hy, hz.r + 12);
+          hg.addColorStop(0, 'rgba(255, 220, 140, 0.95)');
+          hg.addColorStop(0.45, 'rgba(255, 94, 87, 0.85)');
+          hg.addColorStop(1, 'rgba(255, 50, 50, 0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath();
+          ctx.arc(hx, hy, hz.r + 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff5e6';
+          ctx.beginPath();
+          ctx.arc(hx, hy, hz.r * 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 6. Primary Mirror Goal Crystal
+      drawGoal(ctx, lvl.goal.x, lvl.goal.y);
+
+      // 7. Prism Protagonist & Ribbon Trail (hidden briefly while shattered)
+      if (deathTimer <= 0) {
+        drawPrism(ctx);
+      } else {
+        for (const sh of shatterShards) {
+          const a = Math.max(0, sh.life / sh.maxLife);
+          ctx.save();
+          ctx.translate(sh.x, sh.y);
+          ctx.rotate(sh.rot);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = sh.color;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, -sh.size);
+          ctx.lineTo(sh.size * 0.65, 0);
+          ctx.lineTo(0, sh.size * 0.9);
+          ctx.lineTo(-sh.size * 0.5, -sh.size * 0.15);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 8. Burst Particles
+      for (const b of burstParticles) {
+        const a = Math.max(0, b.life / b.maxLife);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = b.color;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // 9. Focus Slow-Mo Vignette
+      if (timeScale < 0.92) {
+        const fAlpha = (1 - timeScale) * 0.55;
+        const vg = ctx.createRadialGradient(0, 0, 120, 0, 0, LENS_RADIUS);
+        vg.addColorStop(0, 'rgba(0,0,0,0)');
+        vg.addColorStop(1, `rgba(10, 20, 32, ${fAlpha})`);
+        ctx.fillStyle = vg;
+        ctx.fillRect(-LENS_RADIUS, -LENS_RADIUS, LENS_RADIUS * 2, LENS_RADIUS * 2);
+      }
+
+      // 9b. Brief shatter flash on death
+      if (deathFlash > 0.01) {
+        ctx.fillStyle = `rgba(235, 252, 255, ${deathFlash * 0.38})`;
+        ctx.fillRect(-LENS_RADIUS, -LENS_RADIUS, LENS_RADIUS * 2, LENS_RADIUS * 2);
+      }
+
+      // 11. Subtle Brass Ghost-Arc Telegraph while rotating
+      if (ghostArcAlpha > 0.02) {
+        ctx.save();
+        ctx.rotate(targetRingAngle);
+        ctx.strokeStyle = `rgba(229, 198, 135, ${ghostArcAlpha * 0.65})`;
+        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -LENS_RADIUS);
+        ctx.lineTo(0, LENS_RADIUS);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 11b. Diegetic first-room visual hint (fades out gently after moving higher)
+      if (lvl.hint && prism.y > 55) {
+        ctx.save();
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = `rgba(234, 224, 200, ${0.72 + Math.sin(globalTime * 2.5) * 0.2})`;
+        ctx.fillText(lvl.hint, 0, -210);
+        ctx.restore();
+      }
+
+      ctx.restore(); // end lens clip
+
+      // 12. Ornate Brass Telescope Aperture & Rotating Outer Gears
+      drawBrassAperture(ctx);
+
+      ctx.restore();
+    }
+
+    function drawPrismaticSeam(ctx) {
+      ctx.save();
+      ctx.beginPath();
+      const segs = 18;
+      for (let i = 0; i <= segs; i++) {
+        const y = -LENS_RADIUS + (i / segs) * (LENS_RADIUS * 2);
+        const jitter = i === 0 || i === segs ? 0 : Math.sin(i * 3.1 + globalTime * 2.2) * 9;
+        if (i === 0) ctx.moveTo(jitter, y);
+        else ctx.lineTo(jitter, y);
+      }
+      // Outer prism glow
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 3.5;
+      ctx.shadowColor = '#74f0ed';
+      ctx.shadowBlur = 18;
+      ctx.stroke();
+
+      // Chromatic fringe lines
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255, 130, 50, 0.7)';
+      ctx.lineWidth = 2;
+      ctx.translate(-3, 0);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(72, 235, 255, 0.75)';
+      ctx.translate(6, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawPlatform(ctx, p) {
+      const solid = isPlatformSolid(p);
+      ctx.save();
+      const r = 6;
+
+      if (p.type === 'spike') {
+        const count = Math.max(2, Math.floor(p.w / 10));
+        const sw = p.w / count;
+        ctx.fillStyle = '#d4f7f5';
+        ctx.strokeStyle = '#1f618d';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < count; i++) {
+          ctx.beginPath();
+          ctx.moveTo(p.x + i * sw, p.y + p.h);
+          ctx.lineTo(p.x + (i + 0.5) * sw, p.y);
+          ctx.lineTo(p.x + (i + 1) * sw, p.y + p.h);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (p.type === 'stone') {
+        const sg = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+        sg.addColorStop(0, '#5a5043');
+        sg.addColorStop(1, '#2b251e');
+        ctx.fillStyle = sg;
+        roundRect(ctx, p.x, p.y, p.w, p.h, r);
+        ctx.fill();
+        ctx.strokeStyle = '#a89a86';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (p.type === 'ice') {
+        const ig = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+        ig.addColorStop(0, '#b8f2ef');
+        ig.addColorStop(0.35, '#48c9b0');
+        ig.addColorStop(1, '#1f618d');
+        ctx.fillStyle = ig;
+        roundRect(ctx, p.x, p.y, p.w, p.h, r);
+        ctx.fill();
+        ctx.strokeStyle = '#e8fbfa';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (p.type === 'magma') {
+        if (solid) {
+          // Cooled solid black OBSIDIAN platform!
+          const og = ctx.createLinearGradient(p.x, p.y, p.x, p.y + p.h);
+          og.addColorStop(0, '#303440');
+          og.addColorStop(0.3, '#171920');
+          og.addColorStop(1, '#0b0c10');
+          ctx.fillStyle = og;
+          roundRect(ctx, p.x, p.y, p.w, p.h, r);
+          ctx.fill();
+          ctx.strokeStyle = '#9feaf9';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          // Subtle glowing seam crack
+          ctx.strokeStyle = 'rgba(255, 145, 50, 0.55)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p.x + 12, p.y + p.h * 0.55);
+          ctx.lineTo(p.x + p.w * 0.45, p.y + p.h * 0.4);
+          ctx.lineTo(p.x + p.w - 14, p.y + p.h * 0.65);
+          ctx.stroke();
+        } else {
+          // Molten ghost magma (not solid until seam rotates close!)
+          ctx.fillStyle = 'rgba(230, 90, 20, 0.35)';
+          ctx.setLineDash([6, 5]);
+          roundRect(ctx, p.x, p.y, p.w, p.h, r);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 160, 60, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawGoal(ctx, x, y) {
+      const pulse = Math.sin(globalTime * 3.5) * 4;
+      ctx.save();
+      ctx.translate(x, y + Math.sin(globalTime * 2) * 5);
+
+      // Radiant halo
+      const hg = ctx.createRadialGradient(0, 0, 4, 0, 0, 34 + pulse);
+      hg.addColorStop(0, 'rgba(255, 250, 220, 0.95)');
+      hg.addColorStop(0.4, 'rgba(116, 240, 237, 0.45)');
+      hg.addColorStop(1, 'rgba(116, 240, 237, 0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34 + pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rotating brass mirror frame
+      ctx.save();
+      ctx.rotate(globalTime * 0.7);
+      ctx.strokeStyle = '#e5c687';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 19, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(19, 0);
+        ctx.lineTo(24, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Primary Mirror Diamond Crystal
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 14);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      const cg = ctx.createLinearGradient(-10, -14, 10, 14);
+      cg.addColorStop(0, '#ffffff');
+      cg.addColorStop(0.5, '#ffeaa7');
+      cg.addColorStop(1, '#48c9b0');
+      ctx.fillStyle = cg;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPrism(ctx) {
+      // Prismatic ribbon trail
+      for (const t of prism.trail) {
+        const a = Math.max(0, t.life / 0.25) * 0.55;
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.globalAlpha = a;
+        ctx.fillStyle = t.color;
+        ctx.beginPath();
+        const s = 6 * (t.life / 0.25);
+        ctx.moveTo(0, -s * 1.4);
+        ctx.lineTo(s, 0);
+        ctx.lineTo(0, s * 1.4);
+        ctx.lineTo(-s, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(prism.x, prism.y);
+
+      // 180-degree spin feel during Refract Dash
+      if (prism.dashTimer > 0) {
+        ctx.rotate(((0.14 - prism.dashTimer) / 0.14) * Math.PI * prism.facing);
+      }
+
+      ctx.scale(prism.squashX, prism.squashY);
+
+      // Soft inner glow matching current biome side
+      const pg = ctx.createRadialGradient(0, 0, 2, 0, 0, 24);
+      pg.addColorStop(0, prism.biomeColor);
+      pg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Faceted diamond shard body
+      const w = 11;
+      const h = 15;
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, h);
+      ctx.lineTo(-w, 0);
+      ctx.closePath();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Left facet tint
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(0, h);
+      ctx.lineTo(-w, 0);
+      ctx.closePath();
+      ctx.fillStyle = prism.biomeColor;
+      ctx.globalAlpha = 0.55;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Crisp specular highlight outline
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(0, h);
+      ctx.lineTo(-w, 0);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Expressive glowing core
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    function drawBrassAperture(ctx) {
+      // Corner decorative interlocking brass gears (rotate with ringAngle)
+      const gearCorners = [
+        { x: -245, y: -245, r: 44, teeth: 10, dir: -1.5 },
+        { x: 245, y: -245, r: 44, teeth: 10, dir: 1.5 },
+        { x: -245, y: 245, r: 44, teeth: 10, dir: 1.5 },
+        { x: 245, y: 245, r: 44, teeth: 10, dir: -1.5 }
+      ];
+      for (const g of gearCorners) {
+        ctx.save();
+        ctx.translate(g.x, g.y);
+        ctx.rotate(ringAngle * g.dir);
+        ctx.fillStyle = '#5e441c';
+        ctx.strokeStyle = '#b89352';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i < g.teeth; i++) {
+          const a0 = (i / g.teeth) * Math.PI * 2;
+          const a1 = ((i + 0.35) / g.teeth) * Math.PI * 2;
+          const a2 = ((i + 0.5) / g.teeth) * Math.PI * 2;
+          const a3 = ((i + 0.85) / g.teeth) * Math.PI * 2;
+          if (i === 0) ctx.moveTo(Math.cos(a0) * (g.r - 6), Math.sin(a0) * (g.r - 6));
+          else ctx.lineTo(Math.cos(a0) * (g.r - 6), Math.sin(a0) * (g.r - 6));
+          ctx.lineTo(Math.cos(a1) * (g.r + 5), Math.sin(a1) * (g.r + 5));
+          ctx.lineTo(Math.cos(a2) * (g.r + 5), Math.sin(a2) * (g.r + 5));
+          ctx.lineTo(Math.cos(a3) * (g.r - 6), Math.sin(a3) * (g.r - 6));
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, g.r * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = '#1b1610';
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Main tarnished brass bezel ring
+      const bg = ctx.createRadialGradient(0, 0, LENS_RADIUS - 4, 0, 0, LENS_RADIUS + 46);
+      bg.addColorStop(0, '#463214');
+      bg.addColorStop(0.28, '#b89352');
+      bg.addColorStop(0.55, '#e5c687');
+      bg.addColorStop(0.78, '#7a5926');
+      bg.addColorStop(1, '#2b1e0c');
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, LENS_RADIUS + 42, 0, Math.PI * 2);
+      ctx.arc(0, 0, LENS_RADIUS, 0, Math.PI * 2, true);
+      ctx.fillStyle = bg;
+      ctx.fill();
+
+      // Etched degree tick marks & numbers rotating with the lens
+      ctx.rotate(ringAngle);
+      ctx.strokeStyle = '#241808';
+      ctx.fillStyle = '#241808';
+      ctx.font = '600 10px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const isMajor = deg % 45 === 0;
+        const isTen = deg % 10 === 0;
+        const rIn = LENS_RADIUS + 4;
+        const rOut = isMajor ? LENS_RADIUS + 20 : isTen ? LENS_RADIUS + 14 : LENS_RADIUS + 9;
+        ctx.lineWidth = isMajor ? 2.2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(rad) * rIn, Math.sin(rad) * rIn);
+        ctx.lineTo(Math.cos(rad) * rOut, Math.sin(rad) * rOut);
+        ctx.stroke();
+        if (deg % 30 === 0) {
+          ctx.save();
+          ctx.rotate(rad + Math.PI / 2);
+          ctx.fillText(`${deg}`, 0, -(LENS_RADIUS + 28));
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+
+      // Crisp inner glass rim shadow
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, LENS_RADIUS + 1, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Top & bottom brass index needles (fixed to screen)
+      ctx.fillStyle = '#e5c687';
+      ctx.strokeStyle = '#3a280e';
+      ctx.lineWidth = 1.5;
+      // Top marker
+      ctx.beginPath();
+      ctx.moveTo(0, -LENS_RADIUS + 6);
+      ctx.lineTo(-8, -LENS_RADIUS - 12);
+      ctx.lineTo(8, -LENS_RADIUS - 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Translucent bottom astrolabe arc indicator
+      ctx.save();
+      const arcGlow = ringLocked ? 0.4 : 0.85;
+      ctx.strokeStyle = `rgba(229, 198, 135, ${arcGlow})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, LENS_RADIUS - 16, Math.PI * 0.34, Math.PI * 0.66);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    function gameLoop(ts) {
+      if (!lastTs) lastTs = ts;
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Boot
+    resizeCanvas();
+    loadLevel(0);
+    requestAnimationFrame(gameLoop);
+  </script>
+</body>
+</html>

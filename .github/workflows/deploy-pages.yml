@@ -30,6 +30,7 @@ jobs:
       - name: Prepare site
         run: |
           mkdir -p _site
+          cp collide_o_scope.html _site/collide_o_scope.html
           cp collide_o_scope.html _site/index.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

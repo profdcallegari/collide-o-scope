@@ -21,7 +21,7 @@ Instead of only jumping between static ledges, you **rotate the entire telescope
 
 ## Play Online
 
-Play the game at [profdcallegari.github.io/collide-o-scope](https://profdcallegari.github.io/collide-o-scope/).
+Play the game at [profdcallegari.github.io/collide-o-scope/collide_o_scope.html](https://profdcallegari.github.io/collide-o-scope/collide_o_scope.html).
 
 ---
 

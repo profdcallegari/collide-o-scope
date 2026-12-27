@@ -15,6 +15,12 @@ Instead of only jumping between static ledges, you **rotate the entire telescope
 
 ---
 
+## Gameplay Preview
+
+![Collide-o-Scope gameplay screenshot](Game_01.jpg)
+
+---
+
 ## Core Mechanics
 
 * **Magnetic Ring Rotation (45° Detents):** Spin the brass aperture to sweep the glowing collision seam across the room. A faint dotted brass ghost arc previews the incoming alignment before it locks into place with hitstop, screen shake, and a crystalline ping.
